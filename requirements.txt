@@ -1,0 +1,9 @@
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+mcp==1.30.0
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9
+Jinja2==3.1.6
+python-multipart==0.0.34
+qrcode==8.2
+itsdangerous==2.2.0

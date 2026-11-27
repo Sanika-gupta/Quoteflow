@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row between">
+  <h1>Proposals</h1>
+  <div><a class="btn ghost small" href="/proposals/new">+ Blank proposal</a></div>
+</div>
+<div class="stats">
+  <div><b>{{ counts.draft }}</b><span>Drafts</span></div>
+  <div><b>{{ counts.sent + counts.viewed }}</b><span>Waiting on client</span></div>
+  <div><b>{{ counts.accepted + counts.paid }}</b><span>Accepted</span></div>
+  <div><b>{{ won|inr }}</b><span>Won · {{ paid|inr }} paid</span></div>
+</div>
+{% if not user.token_hash %}
+<div class="flash">Connect Claude first so it can create proposals for you. <a href="/connect">Set up the connector →</a></div>
+{% endif %}
+{% if not user.upi_id %}
+<div class="flash">Add your UPI ID in <a href="/settings">Settings</a> so invoices show a payment QR.</div>
+{% endif %}
+{% if rows %}
+<div class="table">
+  {% for p in rows %}
+  <a class="trow" href="/proposals/{{ p.id }}/edit">
+    <div class="grow">
+      <div class="t">{{ p.title }}</div>
+      <div class="muted small">{{ p.client_name }} · created {{ p.created_at|ist('%d %b, %I:%M %p') }}{% if p.created_via == 'claude' %} · <span class="chip">by Claude</span>{% endif %}</div>
+    </div>
+    <div class="right">
+      <span class="pill {{ p.status }}">{{ p.status|capitalize }}</span>
+      <div class="muted small">
+        {% if p.status == 'paid' or p.status == 'accepted' %}{{ p.accepted_snapshot.package.name }} · {{ p.accepted_snapshot.amount|inr }}
+        {% elif p.published %}{{ p.visit_count }} page visit{{ '' if p.visit_count == 1 else 's' }}
+        {% else %}Not shared yet{% endif %}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card center">
+  <h2>No proposals yet</h2>
+  <p class="muted">Ask Claude: “Use QuoteFlow to make a proposal for…” and it will show up here.</p>
+  <a class="btn" href="/connect">Connect Claude</a>
+</section>
+{% endif %}
+{% endblock %}

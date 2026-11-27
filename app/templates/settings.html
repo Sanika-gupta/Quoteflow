@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h1>Settings</h1>
+  <form method="post" action="/settings" class="stack">
+    <label>Your name<input name="name" value="{{ user.name }}" required></label>
+    <label>Business name <span class="muted">(shown to clients and on invoices)</span><input name="business_name" value="{{ user.business_name }}"></label>
+    <label>UPI ID <span class="muted">(invoices get a UPI QR for this ID)</span><input name="upi_id" value="{{ user.upi_id }}" placeholder="yourname@okhdfcbank"></label>
+    <button class="btn">Save</button>
+  </form>
+  <p class="muted small">Signed in as {{ user.email }}</p>
+</section>
+{% endblock %}

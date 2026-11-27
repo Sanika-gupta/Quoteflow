@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}QuoteFlow{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23115e59'/><path d='M9 17l5 5 9-11' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<header class="top">
+  <div class="wrap row">
+    <a class="brand" href="{{ '/dashboard' if user else '/' }}"><span class="logo">✓</span> QuoteFlow</a>
+    {% block nav %}
+    <nav>
+      {% if user %}
+        <a href="/dashboard">Proposals</a>
+        <a href="/connect">Connect Claude</a>
+        <a href="/settings">Settings</a>
+        <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+      {% else %}
+        <a href="/login">Log in</a>
+        <a class="btn small" href="/signup">Sign up free</a>
+      {% endif %}
+    </nav>
+    {% endblock %}
+  </div>
+</header>
+<main class="wrap">
+  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap foot">QuoteFlow · Your Claude writes it. QuoteFlow gets it accepted and paid. · No AI runs inside this app.</footer>
+<script>
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  const el = document.getElementById(b.dataset.copy);
+  const text = el.value || el.textContent;
+  navigator.clipboard.writeText(text.trim()).then(() => { const t = b.textContent; b.textContent = 'Copied ✓'; setTimeout(() => b.textContent = t, 1500); });
+});
+</script>
+</body>
+</html>

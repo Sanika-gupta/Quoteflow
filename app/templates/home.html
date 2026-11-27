@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">For freelancers and small agencies in India</p>
+  <h1>Your Claude writes the proposal.<br>QuoteFlow gets it accepted and paid.</h1>
+  <p class="lead">Describe the client call to Claude. A proposal with 3 packages lands in QuoteFlow. Edit it, send one link, and your client picks a package and accepts. A UPI invoice is ready the same second.</p>
+  <div class="cta">
+    {% if user %}<a class="btn" href="/dashboard">Open my proposals</a>
+    {% else %}<a class="btn" href="/signup">Start free</a> <a class="btn ghost" href="/login">Log in</a>{% endif %}
+  </div>
+</section>
+<section class="steps">
+  <div class="step"><span>1</span><h3>Ask Claude</h3><p>“Make a proposal for Acme's website, three packages, ₹40k to ₹1.2L.” Claude writes it and saves it here through the QuoteFlow connector.</p></div>
+  <div class="step"><span>2</span><h3>Edit and publish</h3><p>Change any word or price. Publish to get a client link.</p></div>
+  <div class="step"><span>3</span><h3>Client accepts</h3><p>Your client picks one package, types their name and accepts. It's recorded with a timestamp and locked.</p></div>
+  <div class="step"><span>4</span><h3>Get paid by UPI</h3><p>An invoice with a UPI QR is generated instantly. Mark it paid when the money lands.</p></div>
+</section>
+<section class="card note">
+  <h3>Why not just Claude, a Google Doc or invoicing software?</h3>
+  <p>Claude can write a proposal, but it can't host a page for your client, record which package they accepted, or tell you they opened it. Invoicing tools start at the invoice. QuoteFlow starts at the proposal and carries it to payment, and it uses the Claude plan you already pay for, so there's no AI bill.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/dashboard" class="muted">← All proposals</a></p>
+<div class="row between">
+  <h1>{{ p.title }}</h1>
+  <span class="pill {{ p.status }} big">{{ p.status|capitalize }}</span>
+</div>
+
+{% if p.published or p.locked %}
+<div class="sharebox">
+  <label>Client link<input id="clientlink" readonly value="{{ base }}/p/{{ p.slug }}"></label>
+  <button class="btn small" data-copy="clientlink" type="button">Copy client link</button>
+  <a class="btn small ghost" href="/p/{{ p.slug }}" target="_blank">Preview</a>
+  <span class="muted small">{{ p.visit_count }} page visit{{ '' if p.visit_count == 1 else 's' }}{% if p.last_visit_at %}, last {{ p.last_visit_at|ist }}{% endif %}</span>
+</div>
+{% endif %}
+
+{% if p.locked %}
+<section class="card accepted-box">
+  <h2>Accepted ✓</h2>
+  <p><b>{{ p.accepted_name }}</b> accepted the <b>{{ p.accepted_snapshot.package.name }}</b> package for <b>{{ p.accepted_snapshot.amount|inr }}</b> on {{ p.accepted_at|ist }} IST.</p>
+  <p class="muted small">This proposal is now locked so the agreed terms can't change. Need changes? Create a new proposal.</p>
+  <div class="row gap">
+    <a class="btn" href="/p/{{ p.slug }}/invoice" target="_blank">Open invoice {{ p.invoice_number }}</a>
+    {% if p.paid_at %}
+      <span class="pill paid">Paid {{ p.paid_at|ist('%d %b %Y') }}</span>
+      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="0"><button class="link">Undo</button></form>
+    {% else %}
+      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="1"><button class="btn ghost">Mark as paid</button></form>
+    {% endif %}
+  </div>
+</section>
+<section class="card">
+  <h3>What the client agreed to</h3>
+  <h4>{{ p.accepted_snapshot.package.name }} · {{ p.accepted_snapshot.amount|inr }}</h4>
+  <p>{{ p.accepted_snapshot.package.description }}</p>
+  <ul>{% for d in p.accepted_snapshot.package.deliverables %}<li>{{ d }}</li>{% endfor %}</ul>
+  {% if p.accepted_snapshot.scope %}<h4>Scope</h4>{{ p.accepted_snapshot.scope|lines }}{% endif %}
+  {% if p.accepted_snapshot.timeline %}<h4>Timeline</h4>{{ p.accepted_snapshot.timeline|lines }}{% endif %}
+  {% if p.accepted_snapshot.terms %}<h4>Terms</h4>{{ p.accepted_snapshot.terms|lines }}{% endif %}
+</section>
+{% else %}
+<form method="post" action="/proposals/{{ p.id }}/edit" class="card stack editor">
+  {% if p.created_via == 'claude' %}<p class="chip">Drafted by your Claude · edit anything below</p>{% endif %}
+  <div class="grid2">
+    <label>Title<input name="title" value="{{ p.title }}" required></label>
+    <label>Valid until<input name="valid_until" type="date" value="{{ p.valid_until }}"></label>
+    <label>Client name<input name="client_name" value="{{ p.client_name }}" required></label>
+    <label>Client email <span class="muted">(optional)</span><input name="client_email" type="email" value="{{ p.client_email }}"></label>
+  </div>
+  <label>Intro<textarea name="intro" rows="3">{{ p.intro }}</textarea></label>
+  <label>Scope <span class="muted">(start lines with “- ” for bullets)</span><textarea name="scope" rows="5">{{ p.scope }}</textarea></label>
+  <div class="grid2">
+    <label>Timeline<textarea name="timeline" rows="4">{{ p.timeline }}</textarea></label>
+    <label>Terms<textarea name="terms" rows="4">{{ p.terms }}</textarea></label>
+  </div>
+  <h3>Packages <span class="muted small">— the client picks exactly one. Leave a name blank to remove a package.</span></h3>
+  <div class="pkgs">
+    {% for k in pkgs %}{% set i = loop.index0 %}
+    <div class="pkg-edit">
+      <input name="pkg{{ i }}_name" value="{{ k.name }}" placeholder="Package name">
+      <label class="price">₹<input name="pkg{{ i }}_price" type="number" min="0" step="1" value="{{ k.price }}" placeholder="Price"></label>
+      <textarea name="pkg{{ i }}_description" rows="2" placeholder="Who it's for">{{ k.description }}</textarea>
+      <textarea name="pkg{{ i }}_deliverables" rows="4" placeholder="Deliverables, one per line">{{ k.deliverables|join('\n') }}</textarea>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="row gap sticky-actions">
+    <button class="btn ghost" name="action" value="save">Save</button>
+    {% if p.published %}
+      <button class="btn" name="action" value="save">Save changes (client sees them)</button>
+      <button class="link" name="action" value="unpublish">Unpublish</button>
+    {% else %}
+      <button class="btn" name="action" value="publish">Save &amp; publish</button>
+    {% endif %}
+  </div>
+</form>
+<form method="post" action="/proposals/{{ p.id }}/delete" onsubmit="return confirm('Delete this proposal?')" class="right"><button class="link danger">Delete proposal</button></form>
+{% endif %}
+{% endblock %}

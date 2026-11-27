@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ p.invoice_number }}{% endblock %}
+{% block nav %}<nav><button class="btn small ghost" onclick="window.print()">Print / Save PDF</button></nav>{% endblock %}
+{% block content %}
+{% set s = p.accepted_snapshot %}
+<article class="invoice card">
+  <div class="row between">
+    <div>
+      <p class="eyebrow">Invoice</p>
+      <h1>{{ p.invoice_number }}</h1>
+      <p class="muted">Issued {{ p.accepted_at|ist('%d %b %Y') }}</p>
+    </div>
+    <div class="right">
+      {% if p.paid_at %}<span class="pill paid big">Paid</span>{% else %}<span class="pill accepted big">Due</span>{% endif %}
+    </div>
+  </div>
+  <div class="grid2">
+    <div><p class="muted small">From</p><b>{{ p.user.business_name or p.user.name }}</b>{% if p.user.upi_id %}<br><span class="muted">UPI: {{ p.user.upi_id }}</span>{% endif %}</div>
+    <div><p class="muted small">Billed to</p><b>{{ s.client_name }}</b><br><span class="muted">Accepted by {{ p.accepted_name }} on {{ p.accepted_at|ist }} IST</span></div>
+  </div>
+  <table class="lines">
+    <thead><tr><th>Item</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+      <tr><td><b>{{ s.title }}</b> — {{ s.package.name }} package
+        {% if s.package.deliverables %}<ul class="small">{% for d in s.package.deliverables %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</td>
+        <td class="num">{{ s.amount|inr }}</td></tr>
+    </tbody>
+    <tfoot><tr><td>Total</td><td class="num"><b>{{ s.amount|inr }}</b></td></tr></tfoot>
+  </table>
+  {% if s.terms %}<p class="muted small">Terms: {{ s.terms }}</p>{% endif %}
+
+  {% if p.paid_at %}
+    <div class="flash">Payment received on {{ p.paid_at|ist('%d %b %Y') }}. Thank you!</div>
+  {% elif qr %}
+  <section class="pay">
+    <div class="qr">{{ qr }}</div>
+    <div>
+      <h3>Pay {{ s.amount|inr }} by UPI</h3>
+      <ol>
+        <li>Open any UPI app (Google Pay, PhonePe, Paytm, BHIM).</li>
+        <li>Scan this QR. The amount and invoice number are filled in.</li>
+        <li>Or pay to UPI ID <b>{{ p.user.upi_id }}</b> with note <b>{{ p.invoice_number }}</b>.</li>
+      </ol>
+      <a class="btn small ghost mobile-only" href="{{ upi }}">Open UPI app</a>
+      <p class="muted small">{{ p.user.business_name or p.user.name }} will mark this invoice paid once the money arrives.</p>
+    </div>
+  </section>
+  {% else %}
+  <p class="muted">Payment details will be shared by {{ p.user.business_name or p.user.name }}.</p>
+  {% endif %}
+  {% if owner %}<p><a href="/proposals/{{ p.id }}/edit">← Back to proposal (mark as paid)</a></p>{% endif %}
+</article>
+{% endblock %}

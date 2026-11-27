@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Connect your Claude</h1>
+  <p class="lead">QuoteFlow plugs into the Claude plan you already have. Claude writes your proposals; QuoteFlow stores, shares and tracks them. No AI runs in QuoteFlow.</p>
+
+  {% if token %}
+  <div class="secret">
+    <p><strong>Your connector key is shown only once.</strong> Copy it now. QuoteFlow stores only a scrambled (hashed) version and can't show it again. If you lose it, generate a new one; the old one stops working at once.</p>
+    <label>Connector URL<input id="mcpurl" readonly value="{{ base }}/mcp"></label>
+    <button class="btn small ghost" data-copy="mcpurl" type="button">Copy URL</button>
+    <label>Request header name<input id="hdrname" readonly value="Authorization"></label>
+    <label>Request header value<input id="hdr" readonly value="Bearer {{ token }}"></label>
+    <button class="btn small ghost" data-copy="hdr" type="button">Copy header value</button>
+    <details>
+      <summary>Can't add headers? Use a private link instead</summary>
+      <p class="small muted">This single URL contains your key. Treat it like a password and don't share it.</p>
+      <input id="secreturl" readonly value="{{ base }}/mcp/{{ token }}">
+      <button class="btn small ghost" data-copy="secreturl" type="button">Copy private link</button>
+    </details>
+  </div>
+  {% else %}
+  <div class="secret muted-box">
+    {% if new %}<p><strong>Welcome, {{ user.name }}!</strong> One last step: create your connector key so Claude can save proposals to your account.</p>
+    {% elif user.token_hash %}<p>You already have a connector key. For security it can't be shown again. Generate a new one if you need to reconnect Claude (the old key stops working).</p>
+    {% else %}<p>You don't have a connector key yet.</p>{% endif %}
+    <form method="post" action="/connect/regenerate"><button class="btn">{{ 'Generate a new key' if user.token_hash else 'Create my connector key' }}</button></form>
+  </div>
+  {% endif %}
+
+  <h2>Add it to Claude (2 minutes)</h2>
+  <ol class="howto">
+    <li>Open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">claude.ai → Customize → Connectors</a>.</li>
+    <li>Click <b>+ Add</b> → <b>Add custom connector</b>. Name it <b>QuoteFlow</b>.</li>
+    <li>Paste the <b>Connector URL</b> and click <b>Continue</b>.</li>
+    <li>Under Authentication choose <b>No sign in</b>. Under <b>Request headers</b>, add header name <code>Authorization</code> with value <code>Bearer qf_…</code> (your key). Click <b>Add</b>.<br><span class="muted small">Or paste the private link as the URL and skip the header.</span></li>
+    <li>In a new chat, try: <i>“Use QuoteFlow to make a proposal for Acme Corp's website redesign with Basic, Standard and Premium packages from ₹40,000 to ₹1,20,000.”</i></li>
+  </ol>
+  <p class="muted small">Tip: the free hosting sleeps when idle. If Claude says the connector didn't respond, open <a href="/dashboard">your dashboard</a> once to wake it, then try again.</p>
+</section>
+{% endblock %}

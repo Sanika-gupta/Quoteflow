@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }} · Proposal{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+{% if owner_preview %}<div class="flash">You're previewing your own proposal. Your visits aren't counted.</div>{% endif %}
+<article class="proposal">
+  <p class="eyebrow">Proposal from {{ p.user.business_name or p.user.name }}</p>
+  <h1>{{ p.title }}</h1>
+  <p class="muted">Prepared for <b>{{ p.client_name }}</b> · valid until {{ p.valid_until|nicedate }}</p>
+  {% if p.intro %}<div class="intro">{{ p.intro|lines }}</div>{% endif %}
+  {% if p.scope %}<h2>Scope of work</h2>{{ p.scope|lines }}{% endif %}
+  {% if p.timeline %}<h2>Timeline</h2>{{ p.timeline|lines }}{% endif %}
+
+  {% if p.locked %}
+    <section class="card accepted-box">
+      <h2>Accepted ✓</h2>
+      <p>{{ p.accepted_name }} accepted the <b>{{ p.accepted_snapshot.package.name }}</b> package ({{ p.accepted_snapshot.amount|inr }}) on {{ p.accepted_at|ist }} IST.</p>
+      <a class="btn" href="/p/{{ p.slug }}/invoice">View invoice</a>
+    </section>
+  {% else %}
+  <form method="post" action="/p/{{ p.slug }}/accept">
+    <h2>Choose a package</h2>
+    <div class="pkgs choose">
+      {% for k in p.packages %}
+      <label class="pkg">
+        <input type="radio" name="package_index" value="{{ loop.index0 }}" required {% if chosen == loop.index0 or (chosen is not defined and p.packages|length == 1) %}checked{% endif %}>
+        <div class="pkg-body">
+          <div class="pkg-name">{{ k.name }}</div>
+          <div class="pkg-price">{{ k.price|inr }}</div>
+          {% if k.description %}<p class="muted">{{ k.description }}</p>{% endif %}
+          <ul>{% for d in k.deliverables %}<li>{{ d }}</li>{% endfor %}</ul>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+    {% if p.terms %}<h2>Terms</h2>{{ p.terms|lines }}{% endif %}
+    {% if expired %}
+      <div class="flash error">This proposal expired on {{ p.valid_until|nicedate }}. Please ask {{ p.user.business_name or p.user.name }} for an updated one.</div>
+    {% else %}
+    <section class="card acceptbox">
+      <h3>Accept this proposal</h3>
+      <label>Type your full name<input name="name" required minlength="2" value="{{ typed_name or '' }}" placeholder="e.g. Priya Sharma"></label>
+      <label class="check"><input type="checkbox" name="agree" value="1" required> I accept the selected package, scope and terms above.</label>
+      <button class="btn big">Accept proposal</button>
+      <p class="muted small">Your name, the package and the time are recorded as your acceptance. An invoice is created right after.</p>
+    </section>
+    {% endif %}
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

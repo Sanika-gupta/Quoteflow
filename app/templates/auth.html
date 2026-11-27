@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  {% if mode == "signup" %}
+  <h1>Create your account</h1>
+  <form method="post" action="/signup" class="stack">
+    <label>Your name<input name="name" required></label>
+    <label>Business name <span class="muted">(shown to clients)</span><input name="business_name" placeholder="e.g. Pixel & Co Studio"></label>
+    <label>UPI ID <span class="muted">(for invoices, optional)</span><input name="upi_id" placeholder="yourname@okhdfcbank"></label>
+    <label>Email<input name="email" type="email" required></label>
+    <label>Password<input name="password" type="password" minlength="8" required></label>
+    <button class="btn">Create account</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+  {% else %}
+  <h1>Log in</h1>
+  <form method="post" action="/login" class="stack">
+    <label>Email<input name="email" type="email" required></label>
+    <label>Password<input name="password" type="password" required></label>
+    <button class="btn">Log in</button>
+  </form>
+  <p class="muted">New here? <a href="/signup">Create an account</a></p>
+  {% endif %}
+</section>
+{% endblock %}
