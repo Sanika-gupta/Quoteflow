@@ -124,3 +124,7 @@ main h1{animation:fadeUp .45s ease-out both}
 .stamp{color:var(--paid);font-weight:700;font-size:14px;opacity:0;animation:pop .45s 4.6s ease-out forwards}
 @media (max-width:860px){.hero{grid-template-columns:1fr}.typing{white-space:normal;width:auto;border-right:0;animation:fadeIn .6s .7s both}}
 @media (prefers-reduced-motion:reduce){.typing{width:auto;white-space:normal;border-right:0}.tool,.mini,.stamp{opacity:1}}
+.pill.advance_paid{color:var(--paid);border-style:dashed}
+.lines tr.sub td{font-size:15px;border-bottom:0;padding-top:4px;padding-bottom:4px}
+.terms ul{margin:4px 0 0;padding-left:18px}.terms p{margin:4px 0}
+.paynote{background:var(--soft);border-radius:10px;padding:10px 14px}

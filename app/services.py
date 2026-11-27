@@ -52,6 +52,16 @@ def clean_packages(raw: list) -> list[dict]:
     return out
 
 
+def clean_advance(v) -> int:
+    try:
+        pct = int(round(float(str(v).replace("%", "").strip() or 0)))
+    except ValueError:
+        raise ProposalError("advance_percent must be a number from 0 to 100")
+    if not 0 <= pct <= 100:
+        raise ProposalError("advance_percent must be between 0 and 100")
+    return 0 if pct == 100 else pct  # 100% upfront is just a single payment
+
+
 def _valid_until(days: int | None, explicit: str | None) -> str:
     if explicit:
         try:
@@ -70,7 +80,7 @@ def user_by_token(db: Session, token: str | None) -> User | None:
 def create_proposal(db: Session, user: User, *, title: str, client_name: str, packages: list,
                     client_email: str = "", intro: str = "", scope: str = "", timeline: str = "",
                     terms: str = "", valid_days: int | None = 14, valid_until: str | None = None,
-                    created_via: str = "claude") -> Proposal:
+                    advance_percent: int | None = 0, created_via: str = "claude") -> Proposal:
     title, client_name = (title or "").strip(), (client_name or "").strip()
     if not title or not client_name:
         raise ProposalError("title and client_name are required")
@@ -79,7 +89,7 @@ def create_proposal(db: Session, user: User, *, title: str, client_name: str, pa
         client_email=(client_email or "").strip()[:255], intro=(intro or "").strip(),
         scope=(scope or "").strip(), timeline=(timeline or "").strip(), terms=(terms or "").strip(),
         packages=clean_packages(packages), valid_until=_valid_until(valid_days, valid_until),
-        created_via=created_via,
+        advance_percent=clean_advance(advance_percent or 0), created_via=created_via,
     )
     db.add(p)
     db.commit()
@@ -104,6 +114,8 @@ def update_proposal(db: Session, p: Proposal, **fields) -> Proposal:
         p.packages = clean_packages(fields["packages"])
     if fields.get("valid_until"):
         p.valid_until = _valid_until(None, fields["valid_until"])
+    if fields.get("advance_percent") is not None and str(fields["advance_percent"]).strip() != "":
+        p.advance_percent = clean_advance(fields["advance_percent"])
     p.updated_at = utcnow()
     db.commit()
     db.refresh(p)
@@ -147,7 +159,12 @@ def accept(db: Session, p: Proposal, package_index: int, name: str) -> Proposal:
     if not isinstance(package_index, int) or not (0 <= package_index < len(p.packages)):
         raise ProposalError("Please choose one package.")
     pkg = dict(p.packages[package_index])
+    pct = p.advance_percent or 0
+    advance = round(pkg["price"] * pct / 100) if pct else 0
     p.accepted_snapshot = {
+        "advance_percent": pct,
+        "advance_amount": advance,
+        "balance_amount": pkg["price"] - advance,
         "package_index": package_index,
         "package": pkg,
         "amount": pkg["price"],
@@ -164,22 +181,65 @@ def accept(db: Session, p: Proposal, package_index: int, name: str) -> Proposal:
     return p
 
 
-def mark_paid(db: Session, p: Proposal, paid: bool = True) -> Proposal:
+def two_stage(p: Proposal) -> bool:
+    return bool(p.accepted_snapshot and p.accepted_snapshot.get("advance_percent"))
+
+
+def amount_due(p: Proposal) -> tuple[str, int, str] | None:
+    """(label, amount, stage) still to be paid, or None when fully paid."""
+    if not p.accepted_snapshot or p.paid_at:
+        return None
+    s = p.accepted_snapshot
+    if not two_stage(p):
+        return ("Total due", s["amount"], "full")
+    if not p.advance_paid_at:
+        return (f"Advance due now ({s['advance_percent']}%)", s["advance_amount"], "advance")
+    return ("Balance due on delivery", s["balance_amount"], "balance")
+
+
+def mark_paid(db: Session, p: Proposal, paid: bool = True) -> str:
+    """Record the next payment (advance first if the proposal has one, then balance), or undo the last one.
+    Returns what was recorded: 'advance', 'balance', 'full', or 'undone'."""
     if not p.accepted_at:
         raise ProposalError("Only accepted proposals can be marked as paid.")
-    p.paid_at = utcnow() if paid else None
+    if not paid:
+        if p.paid_at:
+            p.paid_at = None
+        elif p.advance_paid_at:
+            p.advance_paid_at = None
+        db.commit()
+        return "undone"
+    due = amount_due(p)
+    if due is None:
+        raise ProposalError("This invoice is already fully paid.")
+    if due[2] == "advance":
+        p.advance_paid_at = utcnow()
+    else:
+        p.paid_at = utcnow()
     db.commit()
-    return p
+    return due[2]
+
+
+def paid_so_far(p: Proposal) -> int:
+    if not p.accepted_snapshot:
+        return 0
+    if p.paid_at:
+        return p.accepted_snapshot["amount"]
+    if p.advance_paid_at:
+        return p.accepted_snapshot.get("advance_amount", 0)
+    return 0
 
 
 def upi_link(p: Proposal) -> str | None:
     """Standard UPI deep link (NPCI format). Generating it needs no gateway; payment is confirmed manually."""
     u = p.user
-    if not (u.upi_id and p.accepted_snapshot):
+    due = amount_due(p)
+    if not (u.upi_id and due):
         return None
     payee = u.business_name or u.name
-    return (f"upi://pay?pa={quote(u.upi_id)}&pn={quote(payee)}&am={p.accepted_snapshot['amount']}.00"
-            f"&cu=INR&tn={quote(p.invoice_number or 'Invoice')}")
+    note = (p.invoice_number or "Invoice") + {"advance": " advance", "balance": " balance"}.get(due[2], "")
+    return (f"upi://pay?pa={quote(u.upi_id)}&pn={quote(payee)}&am={due[1]}.00"
+            f"&cu=INR&tn={quote(note)}")
 
 
 def summary(p: Proposal, base_url: str) -> dict:
@@ -193,6 +253,7 @@ def summary(p: Proposal, base_url: str) -> dict:
         "page_visits": p.visit_count,
         "packages": [{"index": i, "name": k["name"], "price_inr": k["price"]} for i, k in enumerate(p.packages)],
         "valid_until": p.valid_until,
+        "advance_percent": p.advance_percent or 0,
         "edit_url": f"{base_url}/proposals/{p.id}/edit",
         "client_url": f"{base_url}/p/{p.slug}" if p.published else None,
     }
@@ -204,7 +265,16 @@ def summary(p: Proposal, base_url: str) -> dict:
             "amount_inr": p.accepted_snapshot["amount"],
             "invoice_number": p.invoice_number,
             "invoice_url": f"{base_url}/p/{p.slug}/invoice",
+            "paid_so_far_inr": paid_so_far(p),
         }
+        due = amount_due(p)
+        if due:
+            d["accepted"]["now_due"] = {"label": due[0], "amount_inr": due[1]}
+        if two_stage(p):
+            d["accepted"]["advance_inr"] = p.accepted_snapshot["advance_amount"]
+            d["accepted"]["balance_inr"] = p.accepted_snapshot["balance_amount"]
+    if p.advance_paid_at:
+        d["advance_paid_at_ist"] = p.advance_paid_at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
     if p.paid_at:
         d["paid_at_ist"] = p.paid_at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
     return d

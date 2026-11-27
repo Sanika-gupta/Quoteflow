@@ -58,7 +58,7 @@ async def mcp_checks():
             res = await s.call_tool("mark_paid", {"proposal_id": pid})
             print("MCP mark_paid:", json.loads(res.content[0].text)["status"])
 asyncio.run(mcp_checks())
-r = cl.get(f"/p/{slug}/invoice"); print("invoice shows paid:", "Payment received" in r.text)
+r = cl.get(f"/p/{slug}/invoice"); print("invoice shows paid:", "Fully paid on" in r.text)
 r = fl.get("/dashboard"); print("dashboard won/paid:", "₹80,000" in r.text)
 # token regenerate revokes old token
 r = fl.post("/connect/regenerate"); new = re.search(r"Bearer (qf_[A-Za-z0-9_\-]+)", r.text).group(1)

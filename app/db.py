@@ -76,6 +76,9 @@ class Proposal(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     invoice_number: Mapped[str | None] = mapped_column(String(40), nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 0 = single payment of the full amount; 1-99 = advance % now, balance on delivery.
+    advance_percent: Mapped[int] = mapped_column(Integer, default=0)
+    advance_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_via: Mapped[str] = mapped_column(String(20), default="claude")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -85,6 +88,8 @@ class Proposal(Base):
     def status(self) -> str:
         if self.paid_at:
             return "paid"
+        if self.advance_paid_at:
+            return "advance_paid"
         if self.accepted_at:
             return "accepted"
         if not self.published:
@@ -100,3 +105,16 @@ class Proposal(Base):
 
 def init_db() -> None:
     Base.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns() -> None:
+    """Tiny migration: add columns introduced after the first deploy (keeps existing data)."""
+    from sqlalchemy import inspect, text
+    have = {c["name"] for c in inspect(engine).get_columns("proposals")}
+    ts = "TIMESTAMP WITH TIME ZONE" if not _is_sqlite else "DATETIME"
+    wanted = {"advance_percent": "INTEGER NOT NULL DEFAULT 0", "advance_paid_at": f"{ts} NULL"}
+    with engine.begin() as conn:
+        for name, ddl in wanted.items():
+            if name not in have:
+                conn.execute(text(f"ALTER TABLE proposals ADD COLUMN {name} {ddl}"))

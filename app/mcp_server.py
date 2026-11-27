@@ -18,6 +18,7 @@ from .db import Proposal, SessionLocal
 INSTRUCTIONS = """QuoteFlow stores client proposals for freelancers and small agencies in India.
 Workflow: when the user describes a client job, write a clear proposal yourself and call
 create_proposal with 2-3 packages (e.g. Basic / Standard / Premium) priced in whole rupees (INR).
+If the terms include an upfront advance (e.g. 50%), also pass advance_percent so the invoice matches.
 The proposal is saved as a DRAFT: tell the user to open the edit_url to review, edit and publish it.
 Once published, the client opens client_url, picks one package and accepts; an invoice with a
 UPI QR is generated. Use get_proposal / list_proposals to report status, page visits and acceptance.
@@ -80,6 +81,7 @@ def create_proposal(
     terms: str = "",
     client_email: str = "",
     valid_days: int = 14,
+    advance_percent: int = 0,
 ) -> dict:
     """Save a new client proposal as a draft in the user's QuoteFlow account.
 
@@ -90,6 +92,8 @@ def create_proposal(
     terms: payment terms, revisions, etc. (plain text).
     packages: 1-4 packages; clients choose exactly one. Prices are whole rupees.
     valid_days: how many days the client has to accept (default 14).
+    advance_percent: if the terms ask for an advance (e.g. "50% advance"), set it (e.g. 50) so the invoice
+      asks for the advance first and the balance later. 0 = one payment of the full amount.
     Returns edit_url (for the user to review/publish) and the proposal_id.
     """
     with SessionLocal() as db:
@@ -97,7 +101,8 @@ def create_proposal(
         try:
             p = svc.create_proposal(db, user, title=title, client_name=client_name, packages=packages,
                                     intro=intro, scope=scope, timeline=timeline, terms=terms,
-                                    client_email=client_email, valid_days=valid_days)
+                                    client_email=client_email, valid_days=valid_days,
+                                    advance_percent=advance_percent)
         except svc.ProposalError as e:
             raise ValueError(str(e))
         out = svc.summary(p, _base_url(ctx))
@@ -118,9 +123,11 @@ def update_proposal(
     client_email: str | None = None,
     packages: list[Package] | None = None,
     valid_until: str | None = None,
+    advance_percent: int | None = None,
 ) -> dict:
     """Change an existing proposal. Only pass the fields you want to change.
     If packages is given, it replaces the whole package list. valid_until is YYYY-MM-DD.
+    advance_percent: 0-100, the share the client pays upfront (0 = full amount in one payment).
     Accepted proposals are locked and cannot be changed."""
     with SessionLocal() as db:
         user = _user(db, ctx)
@@ -128,7 +135,8 @@ def update_proposal(
         try:
             svc.update_proposal(db, p, title=title, client_name=client_name, intro=intro, scope=scope,
                                 timeline=timeline, terms=terms, client_email=client_email,
-                                packages=packages, valid_until=valid_until)
+                                packages=packages, valid_until=valid_until,
+                                advance_percent=advance_percent)
         except svc.ProposalError as e:
             raise ValueError(str(e))
         return svc.summary(p, _base_url(ctx))
@@ -136,7 +144,7 @@ def update_proposal(
 
 @mcp.tool()
 def list_proposals(ctx: Context, status: str | None = None) -> dict:
-    """List the user's proposals, newest first, with status (draft, sent, viewed, accepted, paid)
+    """List the user's proposals, newest first, with status (draft, sent, viewed, accepted, advance_paid, paid)
     and page visits. Optionally filter by one status."""
     with SessionLocal() as db:
         user = _user(db, ctx)
@@ -162,15 +170,20 @@ def get_proposal(ctx: Context, proposal_id: int) -> dict:
 
 @mcp.tool()
 def mark_paid(ctx: Context, proposal_id: int) -> dict:
-    """Mark an accepted proposal's invoice as paid (after the user confirms they received the UPI payment)."""
+    """Record the next payment on an accepted proposal, after the user confirms the UPI money arrived.
+    If the proposal has an advance, the first call records the advance and the second the balance;
+    otherwise one call marks it fully paid."""
     with SessionLocal() as db:
         user = _user(db, ctx)
         p = _own(db, user, proposal_id)
         try:
-            svc.mark_paid(db, p, True)
+            stage = svc.mark_paid(db, p, True)
         except svc.ProposalError as e:
             raise ValueError(str(e))
-        return svc.summary(p, _base_url(ctx))
+        out = svc.summary(p, _base_url(ctx))
+        out["recorded"] = {"advance": "advance received", "balance": "balance received - fully paid",
+                           "full": "fully paid"}[stage]
+        return out
 
 
 class TokenPathApp:

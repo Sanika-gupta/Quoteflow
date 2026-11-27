@@ -153,7 +153,15 @@ def lines(text: str) -> Markup:
     return Markup("".join(out))
 
 
-templates.env.filters.update(inr=inr, ist=ist, lines=lines, nicedate=nicedate)
+STATUS_LABELS = {"advance_paid": "Advance paid"}
+
+
+def status_label(s: str) -> str:
+    return STATUS_LABELS.get(s, s.capitalize())
+
+
+templates.env.filters.update(inr=inr, ist=ist, lines=lines, nicedate=nicedate, status_label=status_label)
+templates.env.globals.update(amount_due=svc.amount_due, two_stage=svc.two_stage, paid_so_far=svc.paid_so_far)
 
 
 def page(request: Request, name: str, status_code: int = 200, **ctx):
@@ -258,9 +266,9 @@ def dashboard(request: Request):
     user = require_user(request)
     with SessionLocal() as db:
         rows = db.scalars(select(Proposal).where(Proposal.user_id == user.id).order_by(Proposal.created_at.desc())).all()
-    counts = {s: sum(1 for p in rows if p.status == s) for s in ("draft", "sent", "viewed", "accepted", "paid")}
+    counts = {s: sum(1 for p in rows if p.status == s) for s in ("draft", "sent", "viewed", "accepted", "advance_paid", "paid")}
     won = sum(p.accepted_snapshot["amount"] for p in rows if p.accepted_snapshot)
-    paid = sum(p.accepted_snapshot["amount"] for p in rows if p.accepted_snapshot and p.paid_at)
+    paid = sum(svc.paid_so_far(p) for p in rows)
     return page(request, "dashboard.html", user=user, rows=rows, counts=counts, won=won, paid=paid,
                 base=base_url(request))
 
@@ -342,7 +350,8 @@ async def edit_save(request: Request, pid: int):
             svc.update_proposal(db, p, title=form.get("title"), client_name=form.get("client_name"),
                                 client_email=form.get("client_email"), intro=form.get("intro"),
                                 scope=form.get("scope"), timeline=form.get("timeline"), terms=form.get("terms"),
-                                packages=packages, valid_until=form.get("valid_until") or None)
+                                packages=packages, valid_until=form.get("valid_until") or None,
+                                advance_percent=form.get("advance_percent", ""))
             if action == "publish":
                 svc.publish(db, p, True)
                 request.session["flash"] = "Published. Copy the client link and send it to your client."
@@ -364,8 +373,10 @@ def paid(request: Request, pid: int, paid: int = Form(1)):
     with SessionLocal() as db:
         p = own_proposal(db, user, pid)
         try:
-            svc.mark_paid(db, p, bool(paid))
-            request.session["flash"] = "Marked as paid." if paid else "Marked as unpaid."
+            stage = svc.mark_paid(db, p, bool(paid))
+            request.session["flash"] = {"advance": "Advance marked as received. The invoice now asks for the balance.",
+                                        "balance": "Balance received. Fully paid.", "full": "Marked as paid.",
+                                        "undone": "Last payment undone."}[stage]
         except svc.ProposalError as e:
             request.session["flash"] = str(e)
     return redirect(f"/proposals/{pid}/edit")
@@ -376,9 +387,6 @@ def delete(request: Request, pid: int):
     user = require_user(request)
     with SessionLocal() as db:
         p = own_proposal(db, user, pid)
-        if p.locked:
-            request.session["flash"] = "Accepted proposals are kept as a record and can't be deleted."
-            return redirect(f"/proposals/{pid}/edit")
         db.delete(p)
         db.commit()
     request.session["flash"] = "Proposal deleted."
@@ -436,6 +444,7 @@ def invoice(request: Request, slug: str):
         return redirect(f"/p/{slug}")
     link = svc.upi_link(p)
     return page(request, "invoice.html", p=p, upi=link, qr=_qr_svg(link) if link else None,
+                due=svc.amount_due(p), two_stage=svc.two_stage(p),
                 owner=request.session.get("uid") == p.user_id)
 
 

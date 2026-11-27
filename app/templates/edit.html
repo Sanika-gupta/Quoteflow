@@ -3,7 +3,7 @@
 <p><a href="/dashboard" class="muted">← All proposals</a></p>
 <div class="row between">
   <h1>{{ p.title }}</h1>
-  <span class="pill {{ p.status }} big">{{ p.status|capitalize }}</span>
+  <span class="pill {{ p.status }} big">{{ p.status|status_label }}</span>
 </div>
 
 {% if p.published or p.locked %}
@@ -20,13 +20,23 @@
   <h2>Accepted ✓</h2>
   <p><b>{{ p.accepted_name }}</b> accepted the <b>{{ p.accepted_snapshot.package.name }}</b> package for <b>{{ p.accepted_snapshot.amount|inr }}</b> on {{ p.accepted_at|ist }} IST.</p>
   <p class="muted small">This proposal is now locked so the agreed terms can't change. Need changes? Create a new proposal.</p>
+  {% set due = amount_due(p) %}
+  {% if two_stage(p) %}
+  <p>Payment plan: <b>{{ p.accepted_snapshot.advance_percent }}% advance</b> {{ p.accepted_snapshot.advance_amount|inr }}
+    {% if p.advance_paid_at %}<span class="pill paid">received {{ p.advance_paid_at|ist('%d %b') }}</span>{% endif %}
+    · balance {{ p.accepted_snapshot.balance_amount|inr }}
+    {% if p.paid_at %}<span class="pill paid">received {{ p.paid_at|ist('%d %b') }}</span>{% endif %}</p>
+  {% endif %}
   <div class="row gap">
     <a class="btn" href="/p/{{ p.slug }}/invoice" target="_blank">Open invoice {{ p.invoice_number }}</a>
-    {% if p.paid_at %}
-      <span class="pill paid">Paid {{ p.paid_at|ist('%d %b %Y') }}</span>
-      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="0"><button class="link">Undo</button></form>
+    {% if due %}
+      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="1">
+        <button class="btn ghost">{% if due[2] == 'advance' %}Mark advance received ({{ due[1]|inr }}){% elif due[2] == 'balance' %}Mark balance received ({{ due[1]|inr }}){% else %}Mark as paid{% endif %}</button></form>
     {% else %}
-      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="1"><button class="btn ghost">Mark as paid</button></form>
+      <span class="pill paid">Fully paid {{ p.paid_at|ist('%d %b %Y') }}</span>
+    {% endif %}
+    {% if p.paid_at or p.advance_paid_at %}
+      <form method="post" action="/proposals/{{ p.id }}/paid" class="inline"><input type="hidden" name="paid" value="0"><button class="link">Undo last payment</button></form>
     {% endif %}
   </div>
 </section>
@@ -47,6 +57,7 @@
     <label>Valid until<input name="valid_until" type="date" value="{{ p.valid_until }}"></label>
     <label>Client name<input name="client_name" value="{{ p.client_name }}" required></label>
     <label>Client email <span class="muted">(optional)</span><input name="client_email" type="email" value="{{ p.client_email }}"></label>
+    <label>Advance % <span class="muted">(0 = full amount in one payment)</span><input name="advance_percent" type="number" min="0" max="100" step="1" value="{{ p.advance_percent or 0 }}"></label>
   </div>
   <label>Intro<textarea name="intro" rows="3">{{ p.intro }}</textarea></label>
   <label>Scope <span class="muted">(start lines with “- ” for bullets)</span><textarea name="scope" rows="5">{{ p.scope }}</textarea></label>
@@ -75,6 +86,9 @@
     {% endif %}
   </div>
 </form>
-<form method="post" action="/proposals/{{ p.id }}/delete" onsubmit="return confirm('Delete this proposal?')" class="right"><button class="link danger">Delete proposal</button></form>
+<form method="post" action="/proposals/{{ p.id }}/delete" onsubmit="return confirm('Are you sure you want to delete this proposal? This cannot be undone.')" class="right"><button class="link danger">Delete proposal</button></form>
+{% endif %}
+{% if p.locked %}
+<form method="post" action="/proposals/{{ p.id }}/delete" onsubmit="return confirm('Are you sure? This proposal was accepted by the client. Deleting it permanently removes the proposal, the acceptance record and the invoice. This cannot be undone.')" class="right"><button class="link danger">Delete proposal and its record</button></form>
 {% endif %}
 {% endblock %}

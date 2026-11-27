@@ -11,7 +11,7 @@
       <p class="muted">Issued {{ p.accepted_at|ist('%d %b %Y') }}</p>
     </div>
     <div class="right">
-      {% if p.paid_at %}<span class="pill paid big">Paid</span>{% else %}<span class="pill accepted big">Due</span>{% endif %}
+      {% if p.paid_at %}<span class="pill paid big">Paid</span>{% elif p.advance_paid_at %}<span class="pill advance_paid big">Advance paid</span>{% else %}<span class="pill accepted big">Due</span>{% endif %}
     </div>
   </div>
   <div class="grid2">
@@ -25,21 +25,28 @@
         {% if s.package.deliverables %}<ul class="small">{% for d in s.package.deliverables %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}</td>
         <td class="num">{{ s.amount|inr }}</td></tr>
     </tbody>
-    <tfoot><tr><td>Total</td><td class="num"><b>{{ s.amount|inr }}</b></td></tr></tfoot>
+    <tfoot>
+      <tr><td>Total</td><td class="num"><b>{{ s.amount|inr }}</b></td></tr>
+      {% if two_stage %}
+      <tr class="sub"><td>Advance ({{ s.advance_percent }}%) {% if p.advance_paid_at %}<span class="pill paid">received {{ p.advance_paid_at|ist('%d %b') }}</span>{% else %}<span class="muted">due now</span>{% endif %}</td><td class="num">{{ s.advance_amount|inr }}</td></tr>
+      <tr class="sub"><td>Balance {% if p.paid_at %}<span class="pill paid">received {{ p.paid_at|ist('%d %b') }}</span>{% else %}<span class="muted">due on delivery</span>{% endif %}</td><td class="num">{{ s.balance_amount|inr }}</td></tr>
+      {% endif %}
+    </tfoot>
   </table>
-  {% if s.terms %}<p class="muted small">Terms: {{ s.terms }}</p>{% endif %}
+  {% if s.terms %}<div class="muted small terms"><b>Terms</b>{{ s.terms|lines }}</div>{% endif %}
 
   {% if p.paid_at %}
-    <div class="flash">Payment received on {{ p.paid_at|ist('%d %b %Y') }}. Thank you!</div>
+    <div class="flash">Fully paid on {{ p.paid_at|ist('%d %b %Y') }}. Thank you!</div>
   {% elif qr %}
   <section class="pay">
     <div class="qr">{{ qr }}</div>
     <div>
-      <h3>Pay {{ s.amount|inr }} by UPI</h3>
+      <p class="muted small" style="margin:0">{{ due[0] }}</p>
+      <h3>Pay {{ due[1]|inr }} by UPI</h3>
       <ol>
         <li>Open any UPI app (Google Pay, PhonePe, Paytm, BHIM).</li>
         <li>Scan this QR. The amount and invoice number are filled in.</li>
-        <li>Or pay to UPI ID <b>{{ p.user.upi_id }}</b> with note <b>{{ p.invoice_number }}</b>.</li>
+        <li>Or pay to UPI ID <b>{{ p.user.upi_id }}</b> with note <b>{{ p.invoice_number }}{% if due[2] == 'advance' %} advance{% elif due[2] == 'balance' %} balance{% endif %}</b>.</li>
       </ol>
       <a class="btn small ghost mobile-only" href="{{ upi }}">Open UPI app</a>
       <p class="muted small">{{ p.user.business_name or p.user.name }} will mark this invoice paid once the money arrives.</p>

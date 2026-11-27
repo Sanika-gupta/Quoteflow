@@ -33,6 +33,7 @@
       </label>
       {% endfor %}
     </div>
+    {% if p.advance_percent %}<p class="paynote">Payment: <b>{{ p.advance_percent }}% advance</b> on acceptance, the rest on delivery.</p>{% endif %}
     {% if p.terms %}<h2>Terms</h2>{{ p.terms|lines }}{% endif %}
     {% if expired %}
       <div class="flash error">This proposal expired on {{ p.valid_until|nicedate }}. Please ask {{ p.user.business_name or p.user.name }} for an updated one.</div>
