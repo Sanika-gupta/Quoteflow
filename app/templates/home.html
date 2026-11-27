@@ -1,12 +1,31 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="hero">
-  <p class="eyebrow">For freelancers and small agencies in India</p>
-  <h1>Your Claude writes the proposal.<br><span class="hl">QuoteFlow gets it accepted and paid.</span></h1>
-  <p class="lead">Describe the client call to Claude. A proposal with 3 packages lands in QuoteFlow. Edit it, send one link, and your client picks a package and accepts. A UPI invoice is ready the same second.</p>
-  <div class="cta">
-    {% if user %}<a class="btn" href="/dashboard">Open my proposals</a>
-    {% else %}<a class="btn" href="/signup">Start free</a> <a class="btn ghost" href="/login">Log in</a>{% endif %}
+  <div class="hero-text">
+    <p class="eyebrow">For freelancers and small agencies in India</p>
+    <h1>Your Claude writes the proposal.<br><span class="hl">QuoteFlow gets it accepted and paid.</span></h1>
+    <p class="lead">Describe the client call to Claude. A proposal with 3 packages lands in QuoteFlow. Edit it, send one link, and your client picks a package and accepts. A UPI invoice is ready the same second.</p>
+    <div class="cta">
+      {% if user %}<a class="btn" href="/dashboard">Open my proposals</a>
+      {% else %}<a class="btn" href="/signup">Start free</a> <a class="btn ghost" href="/login">Log in</a>{% endif %}
+    </div>
+    <p class="muted small trust">No AI bill · Works with the Claude plan you already have · UPI-ready invoices</p>
+  </div>
+  <div class="demo" aria-hidden="true">
+    <div class="chat">
+      <div class="chat-head"><span class="dot"></span> Claude</div>
+      <div class="bubble"><span class="typing">Make a proposal for Acme's website, 3 packages, ₹40k to ₹1.2L</span></div>
+      <div class="tool">✓ QuoteFlow · create_proposal</div>
+    </div>
+    <div class="mini">
+      <div class="mini-head"><b>Website redesign · Acme Corp</b><span class="pill viewed">Viewed</span></div>
+      <div class="mini-pkgs">
+        <div><span>Basic</span><b>₹40,000</b></div>
+        <div class="sel"><span>Standard</span><b>₹75,000</b></div>
+        <div><span>Premium</span><b>₹1,20,000</b></div>
+      </div>
+      <div class="mini-foot"><span class="stamp">Accepted ✓ Priya · Standard</span><span class="muted small">Invoice QF-2026-0007</span></div>
+    </div>
   </div>
 </section>
 <section class="steps">
