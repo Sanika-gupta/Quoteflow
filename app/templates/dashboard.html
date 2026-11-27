@@ -8,7 +8,7 @@
   <div><b>{{ counts.draft }}</b><span>Drafts</span></div>
   <div><b>{{ counts.sent + counts.viewed }}</b><span>Waiting on client</span></div>
   <div><b>{{ counts.accepted + counts.advance_paid + counts.paid }}</b><span>Accepted</span></div>
-  <div><b>{{ won|inr }}</b><span>Won · {{ paid|inr }} received</span></div>
+  <div><b>{{ won|inr }}</b><span>Accepted value · {{ paid|inr }} received</span></div>
 </div>
 {% if not user.token_hash %}
 <div class="flash">Connect Claude first so it can create proposals for you. <a href="/connect">Set up the connector →</a></div>
