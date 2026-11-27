@@ -7,3 +7,4 @@ venv/
 
 # private values for Render (never commit)
 *.local.txt
+DEPLOY.md
